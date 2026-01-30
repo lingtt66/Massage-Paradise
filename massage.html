@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <title>按摩时间转盘 💕</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 40px;
+      background: #fff7fb;
+    }
+    canvas {
+      border-radius: 50%;
+    }
+    button {
+      margin-top: 20px;
+      padding: 12px 26px;
+      font-size: 16px;
+      cursor: pointer;
+      border-radius: 8px;
+      border: none;
+      background: #ff6fa5;
+      color: white;
+    }
+  </style>
+
+  <!-- spin sound -->
+  <audio id="spinSound" src="https://assets.mixkit.co/active_storage/sfx/2013/2013-preview.mp3"></audio>
+
+  <!-- confetti -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+</head>
+
+<body>
+
+  <h2>💆‍♀️ 今天按摩时间转盘 💕</h2>
+
+  <canvas id="wheel" width="400" height="400"></canvas>
+  <button onclick="spin()">SPIN</button>
+
+  <h3 style="margin-top:30px;">📜 按摩记录</h3>
+  <p id="todayTotal" style="font-weight:bold; color:#ff6fa5;"></p>
+  <ul id="history" style="list-style:none; padding:0; width:300px;"></ul>
+
+<script>
+/* ================== REWARDS ================== */
+const rewards = [
+  "按摩 5 分钟 🥰",
+  "按摩 10 分钟 💆‍♀️",
+  "按摩 15 分钟 😌",
+  "按摩 20 分钟 🔥",
+  "全身按摩 30 分钟 💕",
+  "终于！！ 🎁"
+];
+
+/* ================== CANVAS ================== */
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+const radius = canvas.width / 2;
+let angle = 0;
+
+function drawWheel() {
+  const slice = (2 * Math.PI) / rewards.length;
+  rewards.forEach((reward, i) => {
+    ctx.beginPath();
+    ctx.moveTo(radius, radius);
+    ctx.arc(radius, radius, radius, slice * i, slice * (i + 1));
+    ctx.fillStyle = i % 2 === 0 ? "#ffd1e8" : "#ff9ecb";
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(radius, radius);
+    ctx.rotate(slice * i + slice / 2);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#000";
+    ctx.font = "15px Arial";
+    ctx.fillText(reward, radius - 12, 5);
+    ctx.restore();
+  });
+}
+
+/* ================== ONE SPIN PER DAY ================== */
+function canSpinToday() {
+  const today = new Date().toDateString();
+  const last = localStorage.getItem("lastSpinDate");
+  if (last === today) return false;
+  localStorage.setItem("lastSpinDate", today);
+  return true;
+}
+
+/* ================== CONFETTI ================== */
+function launchConfetti() {
+  const end = Date.now() + 2000;
+  (function frame() {
+    confetti({ particleCount: 8, spread: 80, origin: { y: 0.6 } });
+    if (Date.now() < end) requestAnimationFrame(frame);
+  })();
+}
+
+/* ================== HISTORY ================== */
+function saveHistory(reward) {
+  const history = JSON.parse(localStorage.getItem("rewardHistory") || "[]");
+  history.unshift({
+    reward,
+    date: new Date().toLocaleString(),
+    day: new Date().toDateString()
+  });
+  localStorage.setItem("rewardHistory", JSON.stringify(history.slice(0, 20)));
+  loadHistory();
+}
+
+function loadHistory() {
+  const list = document.getElementById("history");
+  const history = JSON.parse(localStorage.getItem("rewardHistory") || "[]");
+  list.innerHTML = "";
+
+  history.forEach(item => {
+    const li = document.createElement("li");
+    li.style.padding = "8px";
+    li.style.borderBottom = "1px solid #ddd";
+    li.innerHTML = `<strong>${item.reward}</strong><br><small>${item.date}</small>`;
+    list.appendChild(li);
+  });
+
+  calculateTodayTotal();
+}
+
+/* ================== TODAY TOTAL ================== */
+function calculateTodayTotal() {
+  const history = JSON.parse(localStorage.getItem("rewardHistory") || "[]");
+  const today = new Date().toDateString();
+  let total = 0;
+
+  history.forEach(item => {
+    if (item.day === today) {
+      const match = item.reward.match(/(\d+) 分钟/);
+      if (match) total += parseInt(match[1]);
+    }
+  });
+
+  document.getElementById("todayTotal").textContent =
+    total > 0
+      ? `💖 今天已兑现按摩：${total} 分钟`
+      : "💤 今天还没有按摩记录";
+}
+
+/* ================== POPUP ================== */
+function showPopup(reward) {
+  const popup = document.createElement("div");
+  popup.innerHTML = `
+    <div style="
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.5);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 999;">
+      <div style="background:white; padding:30px; border-radius:14px; text-align:center;">
+        <h2>🎉 恭喜鼻鼻 😭</h2>
+        <p>你获得：</p>
+        <strong style="font-size:22px; color:#ff6fa5;">${reward}</strong><br><br>
+        <button onclick="this.closest('div').parentElement.remove()">好咯 💖😭</button>
+      </div>
+    </div>`;
+  document.body.appendChild(popup);
+}
+
+/* ================== SPIN ================== */
+function spin() {
+  if (!canSpinToday()) {
+    alert("够了蛤你要按几次！👆 明天再来！！");
+    return;
+  }
+
+  document.getElementById("spinSound").play();
+
+  const spinAngle = Math.random() * 2000 + 2000;
+  const duration = 3000;
+  const start = performance.now();
+
+  function animate(time) {
+    const progress = Math.min((time - start) / duration, 1);
+    angle = spinAngle * (1 - Math.pow(1 - progress, 3));
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.translate(radius, radius);
+    ctx.rotate((angle * Math.PI) / 180);
+    ctx.translate(-radius, -radius);
+    drawWheel();
+    ctx.restore();
+
+    if (progress < 1) {
+      requestAnimationFrame(animate);
+    } else {
+      const slice = 360 / rewards.length;
+      const index = Math.floor(((360 - (angle % 360)) % 360) / slice);
+
+      let reward = rewards[index];
+      if (reward === "终于！！ 🎁") {
+        reward = "今天不用按摩 + 一个抱抱 + 一个kiss kiss 💋💋";
+      }
+
+      saveHistory(reward);
+      launchConfetti();
+      showPopup(reward);
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+
+/* ================== INIT ================== */
+drawWheel();
+loadHistory();
+</script>
+
+</body>
+</html>
